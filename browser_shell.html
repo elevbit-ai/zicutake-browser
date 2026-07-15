@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Zicutake Browser</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; overflow: hidden; font-family: "MS Sans Serif", Tahoma, Arial, sans-serif; font-size: 11px; background: #c0c0c0; }
+
+        .browser-root { display: flex; flex-direction: column; height: 100%; border: 2px solid #fff; border-right-color: #404040; border-bottom-color: #404040; }
+
+        .titlebar {
+            background: linear-gradient(90deg, #1a5c1a, #90ee90);
+            color: #003300; padding: 3px 6px; font-weight: bold; letter-spacing: 0.3px;
+            display: flex; align-items: center; gap: 8px; user-select: none;
+        }
+        .titlebar img { width: 16px; height: 16px; image-rendering: pixelated; }
+
+        .menubar {
+            background: #c0c0c0; border-bottom: 1px solid #808080;
+            display: flex; gap: 14px; padding: 2px 8px; color: #000;
+        }
+        .menubar span { cursor: pointer; }
+        .menubar span:hover { text-decoration: underline; color: #006600; }
+
+        .toolbar {
+            background: #c0c0c0; padding: 4px 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+            border-bottom: 2px solid #808080; box-shadow: inset 0 1px 0 #fff;
+        }
+
+        .btn {
+            min-width: 58px; height: 24px; padding: 0 6px;
+            background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff;
+            font-size: 11px; cursor: pointer; color: #000;
+        }
+        .btn:active { border-color: #404040 #fff #fff #404040; padding-top: 1px; padding-left: 7px; }
+        .btn:disabled { color: #808080; cursor: default; }
+        .btn-icon { min-width: 28px; font-weight: bold; }
+
+        .location-wrap {
+            flex: 1; display: flex; align-items: center; gap: 6px; min-width: 220px;
+            background: #c0c0c0; padding: 2px 0;
+        }
+        .location-label { font-weight: bold; white-space: nowrap; }
+        .location-input {
+            flex: 1; height: 22px; padding: 2px 4px;
+            border: 2px solid; border-color: #404040 #fff #fff #404040;
+            font-size: 12px; font-family: "Courier New", monospace;
+        }
+
+        .bookmarks {
+            background: #d4d0c8; border-bottom: 1px solid #808080;
+            padding: 3px 8px; display: flex; gap: 12px; flex-wrap: wrap;
+        }
+        .bookmark { color: #006600; text-decoration: underline; cursor: pointer; }
+        .bookmark:hover { color: #90ee90; background: #003300; }
+
+        .content-area { flex: 1; background: #fff; position: relative; min-height: 0; }
+        #page-frame { width: 100%; height: 100%; border: none; background: #fff; display: block; }
+
+        .loading-overlay {
+            position: absolute; inset: 0; background: rgba(220,255,220,0.92);
+            display: none; align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+            font-size: 13px; color: #006600; z-index: 5;
+        }
+        .loading-overlay.show { display: flex; }
+        .zicutake-z {
+            font-size: 52px; font-weight: bold; color: #90ee90;
+            text-shadow: 2px 2px #006600, 0 0 12px rgba(144,238,144,0.8);
+            font-family: "Times New Roman", serif;
+            animation: z-pulse 1.2s ease-in-out infinite;
+        }
+        @keyframes z-pulse { 0%,100% { opacity: 0.75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+        .load-bar-wrap { width: 180px; height: 6px; border: 1px solid #006600; margin-top: 10px; background: #fff; }
+        .load-bar { height: 100%; width: 35%; background: #90ee90; animation: load-slide 1s linear infinite; }
+        @keyframes load-slide { 0% { width: 10%; } 50% { width: 85%; } 100% { width: 10%; } }
+        .btn-js-on { background: #90ee90 !important; color: #003300 !important; }
+        .btn-js-off { background: #ffcccc !important; color: #990000 !important; }
+
+        .statusbar {
+            background: #c0c0c0; border-top: 1px solid #fff;
+            padding: 2px 6px; display: flex; justify-content: space-between; color: #000;
+            box-shadow: inset 0 1px 0 #808080;
+        }
+        .status-zone {
+            border: 1px solid; border-color: #808080 #fff #fff #808080;
+            padding: 1px 6px; min-width: 120px; background: #c0c0c0;
+        }
+
+        .welcome {
+            height: 100%; display: none; align-items: center; justify-content: center;
+            flex-direction: column; gap: 12px; background: #f8fff8; color: #000;
+            font-family: "Times New Roman", serif;
+        }
+        .welcome.show { display: flex; }
+        .welcome h1 { font-size: 28px; color: #90ee90; text-shadow: 1px 1px #006600; }
+
+        #activity-panel {
+            display: none; position: absolute; inset: 0; z-index: 20;
+            background: #ececec; border: 2px solid; border-color: #fff #404040 #404040 #fff;
+            flex-direction: column; padding: 8px; overflow: hidden;
+        }
+        #activity-panel.show { display: flex; }
+        .activity-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: bold; color: #006600; }
+        .activity-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+        .stat-box {
+            background: #c0c0c0; border: 2px solid; border-color: #fff #404040 #404040 #fff;
+            padding: 4px 8px; min-width: 110px;
+        }
+        .activity-list { flex: 1; overflow-y: auto; background: #fff; border: 2px solid #808080; padding: 6px; font-family: "Courier New", monospace; font-size: 10px; }
+        .activity-item { padding: 3px 0; border-bottom: 1px dashed #ccc; }
+        .activity-item b { color: #006600; }
+    </style>
+</head>
+<body>
+<div class="browser-root">
+    <div class="titlebar">
+        <img src="/assets/zicutake_icon.png" alt="">
+        <span>Zicutake Browser | USAcomment.com - Joaquim Pedro de Morais Filho</span>
+    </div>
+
+    <div class="menubar">
+        <span>File</span><span>Edit</span>
+        <span onclick="toggleActivityPanel()">View</span>
+        <span onclick="toggleJavascript()">JavaScript</span>
+        <span>Go</span><span>Bookmarks</span>
+        <span onclick="openLogsFolder()">Help</span>
+    </div>
+
+    <div class="toolbar">
+        <button class="btn btn-icon" id="btn-back" title="Back" disabled>&lt;</button>
+        <button class="btn btn-icon" id="btn-forward" title="Forward" disabled>&gt;</button>
+        <button class="btn" id="btn-reload" title="Reload">Reload</button>
+        <button class="btn" id="btn-stop" title="Stop">Stop</button>
+        <button class="btn" id="btn-home" title="Home">Home</button>
+        <div class="location-wrap">
+            <span class="location-label">Location:</span>
+            <input type="text" class="location-input" id="url-input" value="https://www.usacomment.com" spellcheck="false">
+            <button class="btn" id="btn-go">Go</button>
+        </div>
+        <button class="btn btn-js-on" id="btn-js" title="Ativar/Desativar JavaScript">JS:ON</button>
+        <button class="btn" id="btn-activity" title="Registo de atividades">Log</button>
+        <button class="btn" id="btn-full" title="Modo completo">Full</button>
+    </div>
+
+    <div class="bookmarks">
+        <span class="bookmark" data-url="https://www.usacomment.com">USAcomment.com</span>
+        <span class="bookmark" data-url="https://www.google.com">Google</span>
+        <span class="bookmark" data-url="https://www.wikipedia.org">Wikipedia</span>
+        <span class="bookmark" data-url="https://news.ycombinator.com">Hacker News</span>
+        <span class="bookmark" data-url="https://www.youtube.com">YouTube</span>
+    </div>
+
+    <div class="content-area">
+        <div class="welcome" id="welcome">
+            <div class="zicutake-z">Z</div>
+            <h1>Zicutake Browser</h1>
+            <p>USAcomment.com — Joaquim Pedro de Morais Filho<br>Cache e registo de atividades ativos. Digite um endereco e clique Go.</p>
+        </div>
+
+        <div id="activity-panel">
+            <div class="activity-header">
+                <span>Registo de Atividades Zicutake</span>
+                <button class="btn" onclick="toggleActivityPanel()">Fechar</button>
+            </div>
+            <div class="activity-stats" id="activity-stats"></div>
+            <div class="activity-list" id="activity-list">A carregar registos...</div>
+            <div style="margin-top:6px;display:flex;gap:6px;">
+                <button class="btn" onclick="refreshActivityPanel()">Atualizar</button>
+                <button class="btn" onclick="openLogsFolder()">Abrir Pasta de Logs</button>
+            </div>
+        </div>
+
+        <iframe id="page-frame" name="page-frame" sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"></iframe>
+        <div class="loading-overlay" id="loading">
+            <div class="zicutake-z">Z</div>
+            <div id="loading-text">A carregar pagina...</div>
+            <div class="load-bar-wrap"><div class="load-bar"></div></div>
+        </div>
+    </div>
+
+    <div class="statusbar">
+        <span class="status-zone" id="status-left">Pronto. Cache ativo.</span>
+        <span class="status-zone" id="status-right">Zicutake Browser 1.2 | JS:ON</span>
+    </div>
+</div>
+
+<script>
+    const HOME_URL = 'https://www.usacomment.com';
+    const frame = document.getElementById('page-frame');
+    const urlInput = document.getElementById('url-input');
+    const welcome = document.getElementById('welcome');
+    const loading = document.getElementById('loading');
+    const statusLeft = document.getElementById('status-left');
+    const history = [];
+    let historyIndex = -1;
+    let currentUrl = HOME_URL;
+    let javascriptEnabled = true;
+
+    function hasApi() { return window.pywebview && window.pywebview.api; }
+
+    function updateJsUi(enabled) {
+        javascriptEnabled = !!enabled;
+        const btn = document.getElementById('btn-js');
+        const statusRight = document.getElementById('status-right');
+        if (enabled) {
+            btn.textContent = 'JS:ON';
+            btn.className = 'btn btn-js-on';
+            statusRight.textContent = 'Zicutake Browser 1.2 | JS:ON';
+            frame.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals');
+        } else {
+            btn.textContent = 'JS:OFF';
+            btn.className = 'btn btn-js-off';
+            statusRight.textContent = 'Zicutake Browser 1.2 | JS:OFF';
+            frame.setAttribute('sandbox', 'allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals');
+        }
+    }
+
+    window.syncJavascriptToggle = function(enabled) { updateJsUi(enabled); };
+
+    window.toggleJavascript = async function() {
+        if (!hasApi() || !window.pywebview.api.toggle_javascript) {
+            updateJsUi(!javascriptEnabled);
+            setStatus('JavaScript ' + (javascriptEnabled ? 'ON' : 'OFF') + ' (local)');
+            return;
+        }
+        const result = await window.pywebview.api.toggle_javascript();
+        updateJsUi(result.enabled);
+        setStatus('JavaScript ' + (result.enabled ? 'ATIVADO' : 'DESATIVADO'));
+        if (frame.style.display !== 'none' && currentUrl) frame.src = currentUrl;
+    };
+
+    async function logNav(url, action, title) {
+        if (hasApi() && window.pywebview.api.log_navigation) {
+            try { await window.pywebview.api.log_navigation(url, action, title || ''); } catch(e) {}
+        }
+    }
+
+    function normalizeUrl(value) {
+        const raw = (value || '').trim();
+        if (!raw) return HOME_URL;
+        if (/^(https?|ftp):\/\//i.test(raw)) return raw;
+        if (raw.includes('.') && !raw.includes(' ')) return 'https://' + raw;
+        return 'https://www.google.com/search?q=' + encodeURIComponent(raw);
+    }
+
+    function setStatus(text) { statusLeft.textContent = text; }
+
+    function updateNavButtons() {
+        document.getElementById('btn-back').disabled = historyIndex <= 0;
+        document.getElementById('btn-forward').disabled = historyIndex >= history.length - 1;
+    }
+
+    function pushHistory(url) {
+        if (historyIndex < history.length - 1) history.splice(historyIndex + 1);
+        if (history[history.length - 1] !== url) history.push(url);
+        historyIndex = history.length - 1;
+        updateNavButtons();
+    }
+
+    async function navigate(url, replaceHistory = false) {
+        currentUrl = normalizeUrl(url);
+        urlInput.value = currentUrl;
+        if (!replaceHistory) pushHistory(currentUrl);
+        else updateNavButtons();
+
+        loading.classList.add('show');
+        await logNav(currentUrl, replaceHistory ? 'startup' : 'visit');
+
+        if (hasApi() && window.pywebview.api.open_full) {
+            document.getElementById('loading-text').textContent = 'A carregar ' + currentUrl + ' ...';
+            setStatus('A abrir ' + currentUrl + ' ...');
+            await window.pywebview.api.open_full(currentUrl);
+            loading.classList.remove('show');
+            setStatus('Modo completo: ' + currentUrl + (javascriptEnabled ? '' : ' | sem JavaScript'));
+            return;
+        }
+
+        welcome.classList.remove('show');
+        frame.style.display = 'block';
+        setStatus('A contactar ' + currentUrl + ' ...');
+        frame.src = currentUrl;
+    }
+
+    frame.addEventListener('load', () => {
+        loading.classList.remove('show');
+        setStatus('Concluido. ' + currentUrl);
+        logNav(currentUrl, 'loaded');
+    });
+
+    frame.addEventListener('error', () => {
+        loading.classList.remove('show');
+        setStatus('Erro ao carregar.');
+        logNav(currentUrl, 'error');
+    });
+
+    document.getElementById('btn-go').onclick = () => navigate(urlInput.value);
+    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') navigate(urlInput.value); });
+
+    document.getElementById('btn-back').onclick = () => {
+        if (historyIndex > 0) {
+            historyIndex--; currentUrl = history[historyIndex]; urlInput.value = currentUrl;
+            frame.src = currentUrl; updateNavButtons(); setStatus('Voltar: ' + currentUrl);
+            logNav(currentUrl, 'back');
+        }
+    };
+    document.getElementById('btn-forward').onclick = () => {
+        if (historyIndex < history.length - 1) {
+            historyIndex++; currentUrl = history[historyIndex]; urlInput.value = currentUrl;
+            frame.src = currentUrl; updateNavButtons(); setStatus('Avancar: ' + currentUrl);
+            logNav(currentUrl, 'forward');
+        }
+    };
+    document.getElementById('btn-reload').onclick = () => {
+        frame.src = currentUrl; setStatus('A recarregar...'); loading.classList.add('show');
+        logNav(currentUrl, 'reload');
+    };
+    document.getElementById('btn-stop').onclick = () => {
+        frame.src = 'about:blank'; loading.classList.remove('show'); setStatus('Parado.');
+        logNav(currentUrl, 'stop');
+    };
+    document.getElementById('btn-home').onclick = () => navigate(HOME_URL);
+    document.getElementById('btn-js').onclick = () => toggleJavascript();
+    document.getElementById('btn-activity').onclick = () => toggleActivityPanel();
+
+    document.getElementById('btn-full').onclick = async () => {
+        if (hasApi()) {
+            setStatus('A abrir em modo completo...');
+            await window.pywebview.api.open_full(currentUrl);
+        } else {
+            window.open(currentUrl, '_blank');
+        }
+    };
+
+    document.querySelectorAll('.bookmark').forEach(el => {
+        el.onclick = () => navigate(el.dataset.url);
+    });
+
+    window.toggleActivityPanel = async function() {
+        const panel = document.getElementById('activity-panel');
+        panel.classList.toggle('show');
+        if (panel.classList.contains('show')) await refreshActivityPanel();
+    };
+
+    window.refreshActivityPanel = async function() {
+        const statsEl = document.getElementById('activity-stats');
+        const listEl = document.getElementById('activity-list');
+        if (!hasApi() || !window.pywebview.api.get_activity_summary) {
+            listEl.textContent = 'Sistema de registo disponivel apenas no .exe';
+            return;
+        }
+        const data = await window.pywebview.api.get_activity_summary();
+        statsEl.innerHTML = `
+            <div class="stat-box">Eventos: <b>${data.total_events}</b></div>
+            <div class="stat-box">Navegacao: <b>${data.total_navigations}</b></div>
+            <div class="stat-box">Logins: <b>${data.total_logins}</b></div>
+            <div class="stat-box">Sessoes: <b>${data.total_sessions}</b></div>
+        `;
+        let html = `<div><b>Pasta:</b> ${data.data_dir}</div><hr style="margin:6px 0;border:none;border-top:1px solid #ccc;">`;
+        html += '<div><b>Ultimos logins registados:</b></div>';
+        (data.recent_logins || []).forEach(item => {
+            html += `<div class="activity-item">[${item.last_login}] <b>${item.host}</b> user: ${item.username || '(vazio)'} — ${item.url}</div>`;
+        });
+        html += '<div style="margin-top:8px;"><b>Historico de navegacao:</b></div>';
+        (data.recent_nav || []).forEach(item => {
+            html += `<div class="activity-item">[${item.last_visit}] <b>${item.host}</b> (${item.visit_count}x) — ${item.url}</div>`;
+        });
+        html += '<div style="margin-top:8px;"><b>Sessoes em cache:</b></div>';
+        (data.recent_sessions || []).forEach(item => {
+            html += `<div class="activity-item">[${item.last_seen}] <b>${item.host}</b> — ${item.last_url}</div>`;
+        });
+        listEl.innerHTML = html || 'Sem registos ainda.';
+    };
+
+    window.openLogsFolder = async function() {
+        if (hasApi() && window.pywebview.api.open_logs_folder) {
+            await window.pywebview.api.open_logs_folder();
+            setStatus('Pasta de logs aberta.');
+        }
+    };
+
+    async function restoreCacheHistory() {
+        if (!hasApi() || !window.pywebview.api.get_navigation_cache) return;
+        try {
+            const cache = await window.pywebview.api.get_navigation_cache();
+            if (Array.isArray(cache) && cache.length) {
+                cache.slice(0, 30).reverse().forEach(item => {
+                    if (item.url && !history.includes(item.url)) history.push(item.url);
+                });
+                if (history.length) {
+                    historyIndex = history.length - 1;
+                    currentUrl = history[historyIndex];
+                    urlInput.value = currentUrl;
+                    updateNavButtons();
+                    setStatus('Cache restaurado: ' + history.length + ' URLs');
+                }
+            }
+        } catch(e) {}
+    }
+
+    window.addEventListener('load', async () => {
+        if (hasApi()) {
+            try {
+                const js = await window.pywebview.api.get_javascript_enabled();
+                updateJsUi(js.enabled);
+                await window.pywebview.api.log_activity('shell', 'Interface Zicutake carregada');
+            } catch(e) {}
+            await restoreCacheHistory();
+        }
+        navigate(HOME_URL, true);
+    });
+</script>
+</body>
+</html>
